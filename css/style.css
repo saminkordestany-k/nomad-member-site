@@ -4467,3 +4467,197 @@ body {
   }
 }
 
+/* Balance-aware service cards */
+.catalog-page .service-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.catalog-page .service-card {
+  min-height: 468px;
+  padding: 18px;
+  gap: 10px;
+}
+
+.service-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.service-card-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e0d8e9;
+  border-radius: 12px;
+  background: #f0ebf5;
+  color: #3d1269;
+  font-family: "Segoe UI Symbol", Tahoma, sans-serif;
+  font-size: 28px;
+}
+
+.service-card-status {
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.service-card-status--available {
+  border-color: #9bdfe1;
+  background: #d9f5f6;
+  color: #246b73;
+}
+
+.service-card-status--insufficient {
+  border-color: #d6d9e1;
+  background: #eceef3;
+  color: #686d79;
+}
+
+.service-card-status--pending {
+  border-color: #d8c8e4;
+  background: #f0eaf5;
+  color: #3d1269;
+}
+
+.catalog-page .service-card .meta {
+  margin-top: 2px;
+  color: #586273;
+  font-size: 13px;
+}
+
+.catalog-page .service-card h3 {
+  min-height: 32px;
+  margin: 0;
+  color: #171526;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.service-card-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.service-card-facts > div {
+  min-width: 0;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid #e1e4eb;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.service-card-facts span,
+.service-card-details span {
+  color: #586273;
+  font-size: 12px;
+}
+
+.service-card-facts strong {
+  color: #171526;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.service-card-details {
+  padding-top: 12px;
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #e1e4eb;
+}
+
+.service-card-details > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.service-card-details strong {
+  color: #282432;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.catalog-page .service-card .muted {
+  min-height: 48px;
+  margin: 0;
+  color: #586273;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.catalog-page .service-card .bottom {
+  margin-top: auto;
+  padding-top: 13px;
+  display: block;
+  border-top: 1px solid #e1e4eb;
+}
+
+.service-card-actions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.service-card-actions .btn {
+  flex: 1 1 180px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.service-card-actions .service-card-disabled,
+.service-card-actions .service-card-disabled:hover {
+  border-color: #d8dbe3;
+  background: #d8dbe3;
+  box-shadow: none;
+  color: #686d79;
+  cursor: not-allowed;
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 1180px) {
+  .catalog-page .service-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .catalog-page .service-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-page .service-card {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .service-card-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .service-card-details > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .service-card-details strong {
+    text-align: right;
+  }
+}
+
