@@ -75,6 +75,30 @@ const getPendingOrderCount=()=>getPendingOrders().length;
 const getPendingAmount=()=>getPendingOrders().reduce((total,order)=>total+Number(order.value||0),0);
 const clubTargetPoints=10;
 function getClubProgress(){const points=Number(data.points)||0;return {points,remainingPoints:Math.max(0,clubTargetPoints-points),progress:Math.min(100,Math.round((points/clubTargetPoints)*100)),reached:points>=clubTargetPoints}}
+function getUsageJourney(){
+ const pendingOrders=getPendingOrders();
+ const completedOrders=data.orders.filter(order=>order.status==='done');
+ const hasAvailableBalance=available()>0;
+ const hasClubPoints=Number(data.points)>0;
+ let activeIndex=0;
+ if(pendingOrders.length)activeIndex=4;
+ else if(completedOrders.length)activeIndex=hasClubPoints?6:5;
+ else if(hasAvailableBalance)activeIndex=2;
+ const steps=[
+  {label:'خانه',route:'home'},
+  {label:'افزایش موجودی',route:'buy'},
+  {label:'انتخاب خدمت',route:'catalog'},
+  {label:'ثبت درخواست',route:'orders'},
+  {label:'تأیید دریافت',route:'orders'},
+  {label:'باشگاه مشتریان',route:'club'}
+ ];
+ const next=activeIndex===0?{label:'افزایش موجودی',route:'buy',button:'مرحله بعد: افزایش موجودی'}
+  :activeIndex===1||activeIndex===2?{label:'انتخاب خدمت',route:'catalog',button:'مرحله بعد: انتخاب خدمت'}
+  :activeIndex===3?{label:'ثبت درخواست',route:'orders',button:'مرحله بعد: تکمیل درخواست'}
+  :activeIndex===4?{label:'تأیید دریافت',route:'orders',button:'مرحله بعد: تأیید دریافت'}
+  :{label:'باشگاه مشتریان',route:'club',button:'مشاهده باشگاه مشتریان'};
+ return {steps,activeIndex,next};
+}
 function renderMetricCard({type,title,icon,value,unit,details='',status='',action,href,progress}){return `<article class="summary-card summary-card--${type}" aria-label="${title}"><div class="summary-card-head"><span class="summary-card-icon" aria-hidden="true">${icon}</span><h3>${title}</h3></div><div class="summary-card-value">${value}<span>${unit}</span></div>${status?`<div class="summary-card-status ${status.tone==='amber'?'is-pending':'is-neutral'}"><span aria-hidden="true">${status.icon}</span>${status.text}</div>`:''}${details?`<p class="summary-card-details">${details}</p>`:''}${progress?`<div class="summary-card-progress" role="progressbar" aria-label="پیشرفت امتیاز باشگاه" aria-valuenow="${progress.value}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress.value}%"></span></div>`:''}<button class="btn summary-card-action ${type==='balance'?'':'light'}" data-go="${href}">${action}<span aria-hidden="true">←</span></button></article>`}
 function notice(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.classList.remove('show'),3500)}
 function go(next){if(!validPages.has(next))return;const targetHash=`#/${next}`;if(location.hash!==targetHash)history.pushState({page:next},'',targetHash);renderRoute(next)}
@@ -83,22 +107,19 @@ function productCards(items){return `<div class="cards">${items.map(p=>`<article
 function home(){
  const loyalty=renderLoyaltySummary();
  const pendingOrders=getPendingOrders();
+ const completedOrders=data.orders.filter(order=>order.status==='done');
  const pendingAmount=getPendingAmount();
  const clubProgress=getClubProgress();
  const statusText=pendingOrders.length?'درخواست در انتظار دریافت':'عضویت آزمایشی (دمو)';
  const nextReward=loyalty.rewardLabel||'—';
- const startDescription=available()>0?'موجودی نمادت آماده است؛ خدمت یا محصول مناسب را انتخاب کن.':'برای شروع، ابتدا موجودی نمادت را افزایش بده و بعد خدمت مناسب را انتخاب کن.';
+ const startDescription=pendingOrders.length?'یک درخواست دریافت در انتظار تأیید توست؛ وضعیت آن را پیگیری کن.':completedOrders.length?'مسیر نمونه تکمیل شد؛ برای دریافت خدمت بعدی موجودی نمادت را افزایش بده.':available()>0?'موجودی نمادت آماده است؛ خدمت یا محصول مناسب را انتخاب کن.':'برای شروع، ابتدا موجودی نمادت را افزایش بده و بعد خدمت مناسب را انتخاب کن.';
+ const usageJourney=getUsageJourney();
  return '<div class="home-page">'+
   '<section class="home-heading" aria-labelledby="home-title">'+
    '<div class="breadcrumb">پنل عضو / خانه</div>'+
    '<h1 id="home-title">خانه</h1>'+
    '<h2>از کجا شروع کنیم؟</h2>'+
    '<p>برای استفاده بهتر از خدمات نماد، مسیر مناسب خود را انتخاب کنید.</p>'+
-  '</section>'+
-  '<section class="journey-grid" aria-label="مسیرهای شروع کار">'+
-   '<article class="journey-card"><div class="journey-card-icon" aria-hidden="true">◈</div><h3>خرید نماد</h3><p>نماد موردنظر خود را جستجو و خریداری کنید و موجودی پنل را افزایش دهید.</p><button class="btn" data-go="buy">خرید نماد</button></article>'+
-   '<article class="journey-card"><div class="journey-card-icon" aria-hidden="true">▦</div><h3>انتخاب خدمات و محصولات</h3><p>از میان خدمات و محصولات متنوع نماد، گزینه مناسب را انتخاب و درخواست خود را ثبت کنید.</p><button class="btn" data-go="catalog">مشاهده خدمات و محصولات</button></article>'+
-   '<article class="journey-card"><div class="journey-card-icon" aria-hidden="true">✧</div><h3>باشگاه مشتریان</h3><p>با انجام فعالیت‌ها و استفاده از خدمات، امتیاز جمع کنید و از مزایای ویژه اعضا بهره‌مند شوید.</p><button class="btn" data-go="club">ورود به باشگاه مشتریان</button></article>'+
   '</section>'+
   '<section class="member-status-card" aria-labelledby="member-status-title">'+
    '<div class="member-status-heading"><div><h2 id="member-status-title">وضعیت عضویت شما</h2><p class="muted">'+esc(startDescription)+'</p></div><span class="demo-badge">'+esc(statusText)+'</span></div>'+
@@ -109,6 +130,12 @@ function home(){
     '<div class="member-status-item member-status-reward"><div class="member-status-reward-head"><small>پیشرفت تا جایزه بعدی</small><strong>'+fmt(loyalty.progress)+'٪</strong></div><div class="member-status-progress" role="progressbar" aria-label="پیشرفت تا جایزه بعدی" aria-valuenow="'+loyalty.progress+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+loyalty.progress+'%"></span></div><span>'+esc(loyalty.remainingMessage)+' · هدیه بعدی: '+esc(nextReward)+'</span></div>'+
    '</div>'+
    '<div class="member-status-note"><span aria-hidden="true">i</span><p>شما در حال حاضر عضو آزمایشی (دمو) هستید. در این نسخه می‌توانید مسیر خرید نماد، استفاده از خدمات و باشگاه مشتریان را با داده‌های نمونه تجربه کنید.</p></div>'+
+  '</section>'+
+  '<section class="usage-journey" aria-labelledby="usage-journey-title"><header class="usage-journey-header"><div><h2 id="usage-journey-title">مسیر استفاده از نماد</h2><p>مراحل اصلی از شروع تا بهره‌مندی از خدمات و امتیازات نماد</p></div><span class="usage-journey-mark" aria-hidden="true">i</span></header><ol class="usage-journey-steps" aria-label="مراحل استفاده از نماد">'+usageJourney.steps.map((step,index)=>{const state=index<usageJourney.activeIndex?'completed':index===usageJourney.activeIndex?'active':'upcoming';const canNavigate=state!=='upcoming';const indicator=state==='completed'?'✓':String(index+1).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);return '<li class="usage-journey-step is-'+state+'"'+(state==='active'?' aria-current="step"':'')+'><button class="usage-journey-step-button" type="button" aria-label="'+step.label+(state==='active'?'، مرحلهٔ فعلی':state==='completed'?'، انجام‌شده':'، هنوز در دسترس نیست')+'"'+(canNavigate?' data-go="'+step.route+'"':' disabled')+'><span class="usage-journey-indicator" aria-hidden="true">'+indicator+'</span><span class="usage-journey-label">'+step.label+'</span>'+(state==='active'?'<span class="usage-journey-current">مرحله فعلی</span>':'')+'</button></li>'}).join('')+'</ol><div class="usage-journey-next"><button type="button" class="btn light" data-go="'+usageJourney.next.route+'">'+usageJourney.next.button+' <span aria-hidden="true">‹</span></button></div></section>'+
+  '<section class="journey-grid" aria-label="مسیرهای شروع کار">'+
+   '<article class="journey-card"><div class="journey-card-icon" aria-hidden="true">◈</div><h3>خرید نماد</h3><p>نماد موردنظر خود را جستجو و خریداری کنید و موجودی پنل را افزایش دهید.</p><button class="btn" data-go="buy">خرید نماد</button></article>'+
+   '<article class="journey-card"><div class="journey-card-icon" aria-hidden="true">▦</div><h3>انتخاب خدمات و محصولات</h3><p>از میان خدمات و محصولات متنوع نماد، گزینه مناسب را انتخاب و درخواست خود را ثبت کنید.</p><button class="btn" data-go="catalog">مشاهده خدمات و محصولات</button></article>'+
+   '<article class="journey-card"><div class="journey-card-icon" aria-hidden="true">✧</div><h3>باشگاه مشتریان</h3><p>با انجام فعالیت‌ها و استفاده از خدمات، امتیاز جمع کنید و از مزایای ویژه اعضا بهره‌مند شوید.</p><button class="btn" data-go="club">ورود به باشگاه مشتریان</button></article>'+
   '</section>'+
   '<section class="recommended-section" aria-labelledby="recommended-title"><div class="section-header"><div><h2 id="recommended-title">خدمات و محصولات پیشنهادی</h2><p class="muted">بر اساس نیازهای متداول اعضا، این خدمات و محصولات را به شما پیشنهاد می‌کنیم.</p></div><button data-go="catalog">مشاهده همه ←</button></div>'+productCards(products)+'</section>'+
   '</div>';
@@ -176,4 +203,5 @@ profileMenu?.addEventListener('click',event=>{if(event.target.closest('[data-pro
 document.querySelector('[data-reset-demo]')?.addEventListener('click',()=>{data=createDefaultData();persist();if(location.hash!=='#/home')history.replaceState({page:'home'},'','#/home');renderRoute('home');notice('نسخهٔ نمایشی به وضعیت شروع بازگشت.')});
 document.querySelector('[data-language-demo]')?.addEventListener('click',()=>notice('نسخهٔ انگلیسی در این نمونه فعال نیست.'));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page],[data-go],[data-buy],[data-product],[data-confirm]');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.go)go(b.dataset.go);else if(b.dataset.buy)openBuy(Number(b.dataset.buy));else if(b.dataset.product)openProduct(b.dataset.product);else if(b.dataset.confirm)confirmOrder(b.dataset.confirm)});document.getElementById('close').onclick=close;back.onclick=e=>{if(e.target===back)close()};document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});initializeRoute();
+
 
