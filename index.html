@@ -7,17 +7,19 @@
 <link rel="stylesheet" href="css/style.css?v=20261209-reference-system-v3">
 </head>
 <body>
-<div class="banner">نسخهٔ نمایشی طراحی · خرید و دریافت واقعی انجام نمی‌شود · پول یا اطلاعات پرداخت وارد نکنید</div>
+<div class="banner">نسخه نمایشی (دمو) — اطلاعات و موجودی‌ها واقعی نیستند.</div>
 <header class="top site-header" aria-label="سربرگ نماد">
   <div class="header-brand" aria-label="نماد، پنل عضو">
     <span class="logo-mark" aria-hidden="true">✦</span>
-    <span class="header-brand-copy"><strong class="logo-wordmark">نماد</strong><small>پنل عضو</small></span>
+    <span class="header-brand-copy"><strong class="logo-wordmark">نماد</strong><small>خرید نماد، مدیریت خدمات و باشگاه مشتریان</small></span>
   </div>
-  <div class="header-page" aria-live="polite">
-    <h1 class="header-page-title" id="headerPageTitle">داشبورد من</h1>
-    <nav class="header-breadcrumb" aria-label="مسیر صفحه"><span>پنل عضو</span><span class="header-breadcrumb-chevron" aria-hidden="true">›</span><span class="header-breadcrumb-current" id="headerBreadcrumbCurrent">داشبورد من</span></nav>
+  <div class="header-page" aria-live="polite" aria-hidden="true">
+    <h1 class="header-page-title" id="headerPageTitle">خانه</h1>
+    <nav class="header-breadcrumb" aria-label="مسیر صفحه"><span>پنل عضو</span><span class="header-breadcrumb-chevron" aria-hidden="true">›</span><span class="header-breadcrumb-current" id="headerBreadcrumbCurrent">خانه</span></nav>
   </div>
   <div class="header-actions">
+    <button class="language-control" type="button" aria-label="تغییر زبان" data-language-demo>English <span aria-hidden="true">文A</span></button>
+    <button class="reset-demo" type="button" data-reset-demo>شروع دوباره <span aria-hidden="true">↻</span></button>
     <button class="notification-button" type="button" aria-label="اعلان‌های درخواست‌های در انتظار" title="درخواست‌های در انتظار" data-go="orders">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
       <span class="notification-badge" id="notificationBadge" hidden></span>
@@ -35,7 +37,7 @@
     </div>
   </div>
 </header>
-<div class="layout"><aside class="sidebar" aria-label="منوی پنل"><div class="side-label">داشبورد من</div><button class="nav active" data-page="home"><span>⌂</span> خانه</button><button class="nav" data-page="buy"><span>◈</span> خرید نماد</button><button class="nav" data-page="catalog"><span>▦</span> خدمات و محصولات</button><button class="nav" data-page="orders"><span>▤</span> دریافت‌های من</button><button class="nav" data-page="club"><span>✧</span> باشگاه مشتریان</button><div class="side-info">نماد آزمایشی · مسیر سادهٔ عضو<br>موجودی، تراکنش و امتیاز فقط در همین مرورگر نگه‌داری می‌شود.</div></aside><main class="content" id="app" aria-live="polite"></main></div>
+<div class="layout"><aside class="sidebar" aria-label="منوی پنل"><div class="side-label">راهنمای پنل</div><button class="nav active" data-page="home"><span>⌂</span> خانه</button><button class="nav" data-page="buy"><span>◈</span> خرید نماد</button><button class="nav" data-page="catalog"><span>▦</span> خدمات و محصولات</button><button class="nav" data-page="orders"><span>▤</span> دریافت‌های من</button><button class="nav" data-page="club"><span>✧</span> باشگاه مشتریان</button><div class="side-divider" aria-hidden="true"></div><div class="side-info">نماد آزمایشی · مسیر سادهٔ عضو<br>موجودی، تراکنش و امتیاز فقط در همین مرورگر نگه‌داری می‌شود.</div></aside><main class="content" id="app" aria-live="polite"></main></div>
 <footer class="foot">نمونهٔ تعاملی برای بررسی تجربهٔ کاربر · هیچ خدمت، نماد یا امتیاز واقعی صادر نمی‌شود.</footer>
 <div class="modal-back" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h2 id="modalTitle"></h2><button id="close" class="close" aria-label="بستن">×</button></div><div id="modalBody"></div></div></div><div class="toast" id="toast" role="status"></div>
 <script src="js/app.js"></script>
