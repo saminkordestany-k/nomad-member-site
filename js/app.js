@@ -1,0 +1,168 @@
+const products=[
+ {id:'p1',name:'مشاورهٔ کسب‌وکار',seller:'مرکز مشاورهٔ آفتاب',kind:'خدمت',value:20,icon:'◈',detail:'جلسهٔ مشاورهٔ یک‌ساعته برای بررسی مسئلهٔ کسب‌وکار.'},
+ {id:'p2',name:'سرویس تجهیزات اداری',seller:'فنی‌کاران غرب',kind:'خدمت',value:35,icon:'⚙',detail:'سرویس اولیهٔ تجهیزات اداری با هماهنگی زمان مراجعه.'},
+ {id:'p3',name:'بستهٔ پذیرایی جلسه',seller:'کافه نارنج',kind:'محصول',value:25,icon:'☕',detail:'بستهٔ پذیرایی برای جلسهٔ کوچک، پس از هماهنگی تحویل.'},
+ {id:'p4',name:'عکاسی محصولات',seller:'استودیو قاب',kind:'خدمت',value:50,icon:'▣',detail:'عکاسی چند محصول با هماهنگی زمان و محل انجام.'}
+];
+const storageKey='nomad-member-prototype-v2';
+const defaultRewardMilestones=[
+ {days:100,reward:20,label:'۲۰ نماد'},
+ {days:180,reward:40,label:'۴۰ نماد'},
+ {days:365,reward:100,label:'۱۰۰ نماد'}
+];
+const cloneDefaultMilestones=()=>defaultRewardMilestones.map(m=>({...m}));
+const createDefaultData=()=>({balance:0,points:0,orders:[],history:[],joinedAt:new Date().toISOString(),rewardTargetDays:100,rewardMilestones:cloneDefaultMilestones()});
+const isValidDateValue=value=>typeof value==='string'&&value.trim()!==''&&!Number.isNaN(new Date(value).getTime());
+const normalizeMilestones=milestones=>{
+ const normalized=Array.isArray(milestones)?milestones.filter(m=>m&&Number(m.days)>0&&Number(m.reward)>=0).map(m=>({days:Math.round(Number(m.days)),reward:Math.max(0,Math.round(Number(m.reward))),label:String(m.label||`${m.reward} نماد`)})).sort((a,b)=>a.days-b.days):[];
+ return normalized.length?normalized:cloneDefaultMilestones();
+};
+const normalizeData=saved=>{
+ const source=saved&&typeof saved==='object'?saved:{};
+ return {...createDefaultData(),...source,balance:Number.isFinite(Number(source.balance))?Number(source.balance):0,points:Number.isFinite(Number(source.points))?Number(source.points):0,orders:Array.isArray(source.orders)?source.orders:[],history:Array.isArray(source.history)?source.history:[],joinedAt:isValidDateValue(source.joinedAt)?source.joinedAt:new Date().toISOString(),rewardTargetDays:Number(source.rewardTargetDays)>0?Math.round(Number(source.rewardTargetDays)):100,rewardMilestones:normalizeMilestones(source.rewardMilestones)};
+};
+let data=createDefaultData();let shouldPersistData=true;
+try{const raw=localStorage.getItem(storageKey);const saved=raw?JSON.parse(raw):null;if(saved&&typeof saved==='object'){shouldPersistData=!isValidDateValue(saved.joinedAt)||!Array.isArray(saved.rewardMilestones)||!(Number(saved.rewardTargetDays)>0);data=normalizeData(saved)}}catch{}
+let page='home';const app=document.getElementById('app'),back=document.getElementById('back');const fmt=n=>Number(n||0).toLocaleString('fa-IR');const persist=()=>{try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{}};if(shouldPersistData)persist();const pending=()=>data.orders.filter(o=>o.status==='pending').reduce((a,o)=>a+o.value,0);const available=()=>Math.max(0,data.balance-pending());const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const validPages=new Set(['home','buy','catalog','orders','club']);
+const pageTitles={home:'داشبورد من',buy:'افزایش موجودی',catalog:'خدمات و محصولات',orders:'درخواست‌های من',club:'باشگاه مشتریان'};
+function parseRoute(){const match=location.hash.match(/^#\/(home|buy|catalog|orders|club)\/?$/);return match?match[1]:'home'}
+function updateGlobalHeader(){const title=pageTitles[page]||pageTitles.home;const titleNode=document.getElementById('headerPageTitle');const breadcrumbNode=document.getElementById('headerBreadcrumbCurrent');const badge=document.getElementById('notificationBadge');if(titleNode)titleNode.textContent=title;if(breadcrumbNode)breadcrumbNode.textContent=title;if(badge){const count=getPendingOrderCount();badge.textContent=fmt(count);badge.hidden=count===0;badge.setAttribute('aria-label',`${fmt(count)} درخواست در انتظار`)}}
+function renderRoute(next){page=validPages.has(next)?next:'home';document.querySelectorAll('.nav').forEach(button=>button.classList.toggle('active',button.dataset.page===page));updateGlobalHeader();render();window.scrollTo({top:0,behavior:'smooth'})}
+function initializeRoute(){const route=parseRoute();if(!validPages.has(route)){if(location.hash)history.replaceState({page:'home'},'','#/home');renderRoute('home');return}renderRoute(route)}
+const oneDayMs=24*60*60*1000;
+const meaningfulActivityTypes=new Set(['buy','order','receive','confirm']);
+const startOfLocalDay=value=>{
+ const date=value instanceof Date?new Date(value):new Date(value);
+ if(Number.isNaN(date.getTime()))return null;
+ return new Date(date.getFullYear(),date.getMonth(),date.getDate());
+};
+const localDayKey=value=>{
+ const date=startOfLocalDay(value);
+ if(!date)return '';
+ const pad=n=>String(n).padStart(2,'0');
+ return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+};
+function getMembershipDays(){
+ const joinedDay=startOfLocalDay(data.joinedAt);const today=startOfLocalDay(new Date());
+ if(!joinedDay||!today)return 1;
+ return Math.max(1,Math.floor((today.getTime()-joinedDay.getTime())/oneDayMs));
+}
+function getCurrentWeekActiveDays(){
+ const today=startOfLocalDay(new Date());if(!today)return 0;
+ const daysFromMonday=today.getDay()===0?6:today.getDay()-1;const weekStart=new Date(today);weekStart.setDate(today.getDate()-daysFromMonday);
+ const activeDays=new Set();
+ data.history.forEach(entry=>{
+  if(!entry||!meaningfulActivityTypes.has(entry.type)||!isValidDateValue(entry.createdAt))return;
+  const activityDay=startOfLocalDay(entry.createdAt);
+  if(activityDay&&activityDay>=weekStart&&activityDay<=today)activeDays.add(localDayKey(activityDay));
+ });
+ return activeDays.size;
+}
+function getRewardMilestones(){return Array.isArray(data.rewardMilestones)&&data.rewardMilestones.length?data.rewardMilestones:[{days:data.rewardTargetDays||100,reward:20,label:'۲۰ نماد'}]}
+function getNextRewardMilestone(){const membershipDays=getMembershipDays();return getRewardMilestones().slice().sort((a,b)=>a.days-b.days).find(milestone=>milestone.days>membershipDays)||null}
+function getLoyaltyProgress(){
+ const membershipDays=getMembershipDays();const milestones=getRewardMilestones();const nextReward=getNextRewardMilestone();const finalTarget=milestones[milestones.length-1]?.days||data.rewardTargetDays||100;const targetDays=nextReward?.days||finalTarget;
+ return {membershipDays,targetDays,progress:nextReward?Math.min(100,Math.round((membershipDays/targetDays)*100)):100,remainingDays:nextReward?Math.max(0,nextReward.days-membershipDays):0,nextReward};
+}
+function renderLoyaltySummary(){
+ const loyalty=getLoyaltyProgress();const nextReward=loyalty.nextReward;
+ return {...loyalty,weeklyActiveDays:getCurrentWeekActiveDays(),rewardLabel:nextReward?.label||'',rewardMessage:nextReward?`هدیه بعدی: ${nextReward.label}`:'تبریک! آخرین هدیه باشگاه را دریافت کرده‌ای.',remainingMessage:nextReward?`${fmt(loyalty.remainingDays)} روز تا هدیه بعدی`:'آخرین هدیه باشگاه را دریافت کرده‌ای.'};
+}
+const recordHistory=entry=>{data.history.unshift({...entry,createdAt:new Date().toISOString()})};
+const getPendingOrders=()=>data.orders.filter(order=>order.status==='pending');
+const getPendingOrderCount=()=>getPendingOrders().length;
+const getPendingAmount=()=>getPendingOrders().reduce((total,order)=>total+Number(order.value||0),0);
+const clubTargetPoints=10;
+function getClubProgress(){const points=Number(data.points)||0;return {points,remainingPoints:Math.max(0,clubTargetPoints-points),progress:Math.min(100,Math.round((points/clubTargetPoints)*100)),reached:points>=clubTargetPoints}}
+function renderMetricCard({type,title,icon,value,unit,details='',status='',action,href,progress}){return `<article class="summary-card summary-card--${type}" aria-label="${title}"><div class="summary-card-head"><span class="summary-card-icon" aria-hidden="true">${icon}</span><h3>${title}</h3></div><div class="summary-card-value">${value}<span>${unit}</span></div>${status?`<div class="summary-card-status ${status.tone==='amber'?'is-pending':'is-neutral'}"><span aria-hidden="true">${status.icon}</span>${status.text}</div>`:''}${details?`<p class="summary-card-details">${details}</p>`:''}${progress?`<div class="summary-card-progress" role="progressbar" aria-label="پیشرفت امتیاز باشگاه" aria-valuenow="${progress.value}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress.value}%"></span></div>`:''}<button class="btn summary-card-action ${type==='balance'?'':'light'}" data-go="${href}">${action}<span aria-hidden="true">←</span></button></article>`}
+function notice(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.classList.remove('show'),3500)}
+function go(next){if(!validPages.has(next))return;const targetHash=`#/${next}`;if(location.hash!==targetHash)history.pushState({page:next},'',targetHash);renderRoute(next)}
+const heading=(title,sub,action='')=>`<div class="breadcrumb">پنل عضو / ${title}</div><div class="heading"><div><h1>${title}</h1><p class="muted">${sub}</p></div>${action}</div>`;
+function productCards(items){return `<div class="cards">${items.map(p=>`<article class="card product"><div class="art" aria-hidden="true">${p.icon}</div><div class="meta">${p.kind} · ${p.seller}</div><h3>${p.name}</h3><p class="muted">${p.detail}</p><div class="bottom"><b>${fmt(p.value)} نماد</b><button class="btn" data-product="${p.id}">دریافت با نماد</button></div></article>`).join('')}</div>`}
+function home(){const loyalty=renderLoyaltySummary();const pendingOrders=getPendingOrders();const pendingAmount=getPendingAmount();const clubProgress=getClubProgress();return '<div class="welcome-hero">'+
+ '<div class="welcome-hero-copy">'+
+  '<div class="welcome-hero-account-row"><span class="welcome-hero-account"><span class="welcome-hero-account-label"><span class="welcome-hero-account-check" aria-hidden="true">✓</span>حساب نمونه</span><span class="welcome-hero-account-avatar">ن</span></span></div>'+
+  heading('سلام، سامان','امروز برای استفاده از خدمات نماد آماده‌ای؟')+
+  '<p class="welcome-hero-support">آخرین وضعیت حسابت را ببین و از خدمات مناسب استفاده کن.</p>'+
+  '<div class="welcome-hero-actions-row"><div class="welcome-hero-actions"><button class="btn" data-go="catalog">مشاهده خدمات<span class="welcome-hero-button-icon" aria-hidden="true">↗</span></button><button class="btn outline welcome-hero-secondary" data-go="buy">افزایش موجودی<span class="welcome-hero-button-icon" aria-hidden="true">＋</span></button></div><div class="welcome-hero-activity"><span class="welcome-hero-activity-icon" aria-hidden="true">◷</span><span>آخرین فعالیت: امروز</span></div></div>'+
+  '<div class="welcome-hero-loyalty-meta"><span class="welcome-hero-weekly-activity"><span class="welcome-hero-weekly-icon" aria-hidden="true">◷</span>این هفته '+fmt(loyalty.weeklyActiveDays)+' روز فعال بودی</span><span class="welcome-hero-reward-note">'+esc(loyalty.rewardMessage)+'</span></div>'+
+ '</div>'+
+ '<div class="welcome-hero-visual">'+
+  '<span class="welcome-hero-orbit welcome-hero-orbit--outer"></span>'+
+  '<span class="welcome-hero-orbit welcome-hero-orbit--inner"></span>'+
+  '<span class="welcome-hero-curve welcome-hero-curve--one"></span>'+
+  '<span class="welcome-hero-curve welcome-hero-curve--two"></span>'+
+  '<span class="welcome-hero-curve welcome-hero-curve--three"></span>'+
+  '<div class="welcome-hero-progress" style="--loyalty-progress:'+loyalty.progress+'%;" role="img" aria-label="وضعیت عضویت '+fmt(loyalty.membershipDays)+' روز"><div class="welcome-hero-progress-center"><span class="welcome-hero-progress-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18v-3M10.5 18v-7M16 18V5"/></svg></span><strong>'+fmt(loyalty.membershipDays)+'</strong><span class="welcome-hero-progress-unit">روز</span><small>همراه نماد</small></div></div>'+
+  '<div class="welcome-hero-loyalty-details"><strong>'+esc(loyalty.remainingMessage)+'</strong>'+(loyalty.rewardLabel?'<span>هدیه بعدی: '+esc(loyalty.rewardLabel)+'</span>':'')+'</div>'+
+ '</div>'+
+ '</div>'+
+ '<section class="summary-cards" aria-label="خلاصه وضعیت عضویت">'+
+  renderMetricCard({type:'balance',title:'اعتبار نماد',icon:'◈',value:fmt(data.balance),unit:'اعتبار',details:`قابل استفاده: ${fmt(available())} <span class="summary-separator">|</span> رزرو‌شده: ${fmt(pendingAmount)}`,action:'افزایش موجودی',href:'buy'})+
+  renderMetricCard({type:'requests',title:'درخواست‌های فعال',icon:'▤',value:fmt(getPendingOrderCount()),unit:'درخواست',status:pendingOrders.length?{tone:'amber',icon:'◷',text:'در انتظار تأیید دریافت'}:{tone:'neutral',icon:'✓',text:'درخواستی در انتظار نیست'},action:'مشاهده درخواست‌ها',href:'orders'})+
+  renderMetricCard({type:'club',title:'امتیاز باشگاه',icon:'✧',value:fmt(clubProgress.points),unit:'امتیاز',details:clubProgress.reached?'به سطح بعدی رسیدی':`${fmt(clubProgress.remainingPoints)} امتیاز تا سطح بعدی`,progress:{value:clubProgress.progress},action:'مشاهده باشگاه',href:'club'})+
+ '</section>'+
+ '<section class="section"><div class="section-header"><h2>چه کارهایی می‌توانم با نماد انجام بدهم؟</h2><button data-go="catalog">مشاهدهٔ همه ←</button></div>'+productCards(products.slice(0,3))+'</section>'}
+function buy(){
+  const packages=[
+   {amount:20,title:'بسته شروع',description:'مناسب برای اولین تجربه',support:'افزایش آزمایشی موجودی'},
+   {amount:50,title:'بسته محبوب',description:'انتخاب مناسب برای استفاده بیشتر',support:'پیشنهاد محبوب'},
+   {amount:100,title:'بسته حرفه‌ای',description:'برای دسترسی گسترده‌تر به خدمات',support:'مناسب استفاده مداوم'}
+  ];
+  const timeline=[
+   {number:'۱',title:'بسته را انتخاب کن',description:'مقدار مورد نیازت را از میان بسته‌های آزمایشی انتخاب کن.'},
+   {number:'۲',title:'نماد به موجودی اضافه می‌شود',description:'پس از تأیید، موجودی پنل با همان مقدار به‌روزرسانی می‌شود.'},
+   {number:'۳',title:'از خدمات و محصولات استفاده کن',description:'حالا می‌توانی نمادهایت را برای دریافت خدمات و محصولات به کار ببری.'}
+  ];
+  return '<div class="purchase-page">'+
+   heading('افزایش موجودی نماد','بسته مناسب را انتخاب کن و از خدمات و محصولات نماد استفاده کن.','<span class="purchase-badge">نسخه آزمایشی</span>')+
+   '<section class="purchase-status" aria-label="خلاصه وضعیت موجودی">'+
+    '<div class="purchase-status-item purchase-status-item--current"><span>موجودی فعلی</span><strong>'+fmt(data.balance)+'</strong><small>نماد</small></div>'+
+    '<div class="purchase-status-item purchase-status-item--reserved"><span>رزرو‌شده</span><strong>'+fmt(pending())+'</strong><small>نماد در درخواست‌های باز</small></div>'+
+    '<div class="purchase-status-item purchase-status-item--available"><span>قابل استفاده</span><strong>'+fmt(available())+'</strong><small>نماد آماده برای انتخاب خدمت</small></div>'+
+   '</section>'+
+   '<div class="purchase-notice" role="note"><span class="purchase-info-icon" aria-hidden="true">i</span><p>این صفحه آزمایشی است؛ هیچ پرداخت واقعی انجام نمی‌شود.</p></div>'+
+   '<section class="purchase-packages" aria-labelledby="purchase-packages-title">'+
+    '<div class="purchase-section-heading"><div><h2 id="purchase-packages-title">انتخاب بسته</h2><p class="muted">بسته‌ای را انتخاب کن که با نیازت هماهنگ است.</p></div><span class="purchase-count">۳ بسته</span></div>'+
+    '<div class="buy-grid purchase-grid">'+
+     packages.map((p,index)=>
+      '<article class="package purchase-package '+(index===1?'purchase-package--recommended':'')+'">'+
+       '<div class="purchase-package-top"><span class="purchase-package-icon" aria-hidden="true">◈</span>'+
+        (index===1?'<span class="package-badge">پیشنهاد محبوب</span>':'')+
+       '</div>'+
+       '<div class="purchase-package-copy"><h3>'+p.title+'</h3><strong class="package-amount">'+fmt(p.amount)+' <span>نماد</span></strong><p>'+p.description+'</p></div>'+
+       '<div class="package-support"><span class="package-support-dot" aria-hidden="true"></span>'+p.support+'</div>'+
+       '<button class="btn" data-buy="'+p.amount+'">افزودن '+fmt(p.amount)+' نماد</button>'+
+      '</article>'
+     ).join('')+
+    '</div>'+
+   '</section>'+
+   '<section class="purchase-timeline section" aria-labelledby="purchase-timeline-title">'+
+    '<div class="purchase-section-heading"><div><h2 id="purchase-timeline-title">بعد از انتخاب بسته چه می‌شود؟</h2><p class="muted">مسیر استفاده از نماد ساده و مرحله‌به‌مرحله است.</p></div></div>'+
+    '<div class="timeline">'+
+     timeline.map(step=>'<article class="timeline-step"><span class="timeline-number">'+step.number+'</span><div><h3>'+step.title+'</h3><p>'+step.description+'</p></div></article>').join('')+
+    '</div>'+
+   '</section>'+
+  '</div>';
+}
+function catalog(){return heading('خدمات و محصولات','نماد را برای دریافت یک محصول یا خدمت انتخاب‌شده به کار ببر.',`<span class="pill">قابل استفاده: ${fmt(available())} نماد</span>`)+`<div class="notice">ارقام و ارائه‌دهندگان این صفحه نمونه‌اند. دریافت واقعی به موجودی، تأیید ارائه‌دهنده و شرایط هر خدمت نیاز دارد.</div>${productCards(products)}`}
+function orders(){return heading('دریافت‌های من','وضعیت هر درخواست را ببین و در نمونه، دریافت را تأیید کن.')+(data.orders.length?`<div class="list">${data.orders.map(o=>`<div class="row"><div><strong>${esc(o.name)}</strong><p>${esc(o.seller)} · ${fmt(o.value)} نماد</p></div><div class="row-right"><span class="state ${o.status==='done'?'done':''}">${o.status==='done'?'دریافت تأیید شد':'در انتظار دریافت'}</span>${o.status==='pending'?`<button class="btn outline" data-confirm="${o.id}">تأیید دریافت</button>`:''}</div></div>`).join('')}</div>`:`<div class="empty"><strong>هنوز درخواستی ثبت نکرده‌ای</strong>از میان خدمات و محصولات یک مورد را انتخاب کن.<br><button class="btn" data-go="catalog">دیدن خدمات</button></div>`)+`<div class="notice">تا زمان تأیید دریافت، نماد مورد نیاز کنار گذاشته می‌شود؛ کسر نهایی نماد و ثبت امتیاز باشگاه در این نمونه پس از تأیید انجام می‌شود.</div>`}
+function club(){return heading('باشگاه مشتریان نماد','امتیازهای فعالیتت و پیشنهادهای مخصوص اعضا را در این بخش دنبال کن.')+
+ `<div class="club-hero"><div><small>امتیاز باشگاه شما</small><div><strong>${fmt(data.points)}</strong> امتیاز</div><small>پس از تأیید دریافت، به ازای هر ۱۰ نماد مصرف‌شده ۱ امتیاز نمونه ثبت می‌شود.</small></div><div style="font-size:54px">✧</div></div><div class="notice">امتیاز باشگاه، نماد نیست و ارزش نقدی یا امکان تبدیل خودکار ندارد. نرخ امتیاز فقط برای نشان‌دادن تجربهٔ این نمونه است.</div><section class="section"><h2>در باشگاه چه می‌بینم؟</h2><div class="club-grid"><div class="card"><div class="symbol">✦</div><h3>پیشنهادهای مخصوص اعضا</h3><p class="muted">جایی برای دیدن فرصت‌ها و مزایای باشگاه؛ پیشنهاد واقعی هنوز تعریف نشده است.</p></div><div class="card"><div class="symbol">◷</div><h3>سابقهٔ فعالیت و امتیاز</h3><p class="muted">پس از تأیید دریافت، امتیاز ثبت‌شده در این بخش قابل پیگیری است.</p></div></div></section><section class="section"><h2>تاریخچهٔ امتیاز</h2>${data.orders.some(o=>o.status==='done')?`<div class="list">${data.orders.filter(o=>o.status==='done').map(o=>`<div class="row"><div><strong>${esc(o.name)}</strong><p>تأیید دریافت نمونه</p></div><span class="state done">+ ${fmt(Math.floor(o.value/10))} امتیاز</span></div>`).join('')}</div>`:`<div class="empty">هنوز امتیازی ثبت نشده است.</div>`}</section>`}
+function render(){app.innerHTML=({home,buy,catalog,orders,club}[page])()}
+function open(title,html){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=html;back.classList.add('show');document.body.style.overflow='hidden'}function close(){back.classList.remove('show');document.body.style.overflow=''}
+function openBuy(n){open('خرید آزمایشی نماد',`<p>این مرحله پرداخت ندارد و فقط رفتار پنل را نشان می‌دهد.</p><div class="summary"><div><span>مقدار انتخاب‌شده</span><b>${fmt(n)} نماد</b></div><div><span>موجودی پس از ثبت نمونه</span><b>${fmt(data.balance+n)} نماد</b></div><div><span>پرداخت واقعی</span><b>انجام نمی‌شود</b></div></div><button class="btn" id="commitBuy">افزودن آزمایشی به پنل</button>`);document.getElementById('commitBuy').onclick=()=>{data.balance+=n;recordHistory({type:'buy',value:n});persist();close();go('home');notice(`${fmt(n)} نماد آزمایشی به پنل اضافه شد.`)}}
+function openProduct(id){const p=products.find(x=>x.id===id);if(!p)return;open('دریافت با نماد',`<p>${p.detail}</p><div class="summary"><div><span>ارائه‌دهنده</span><b>${p.seller}</b></div><div><span>نیاز به نماد</span><b>${fmt(p.value)}</b></div><div><span>موجودی قابل استفاده</span><b>${fmt(available())}</b></div></div>${available()>=p.value?'<div class="notice">با ثبت درخواست، این مقدار نماد تا تأیید دریافت کنار گذاشته می‌شود. در این نمونه پیامی به ارائه‌دهنده ارسال نمی‌شود.</div><button class="btn" id="commitOrder">ثبت درخواست دریافت آزمایشی</button>':'<div class="notice">موجودی کافی نیست. ابتدا نماد آزمایشی تهیه کن.</div><button class="btn" id="needBuy">رفتن به خرید نماد</button>'}`);
+ const buyButton=document.getElementById('needBuy');if(buyButton)buyButton.onclick=()=>{close();go('buy')};const orderButton=document.getElementById('commitOrder');if(orderButton)orderButton.onclick=()=>{if(available()<p.value){close();notice('موجودی قابل استفاده کافی نیست.');return}data.orders.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:p.name,seller:p.seller,value:p.value,status:'pending'});recordHistory({type:'order',value:p.value});persist();close();go('orders');notice('درخواست نمونه ثبت شد؛ ارسال واقعی انجام نشد.')}}
+function confirmOrder(id){const o=data.orders.find(x=>x.id===id);if(!o||o.status!=='pending')return;open('تأیید دریافت آزمایشی',`<p>در محصول واقعی، فقط پس از دریافت و پذیرش محصول یا خدمت این مرحله انجام می‌شود.</p><div class="summary"><div><span>مورد دریافت</span><b>${esc(o.name)}</b></div><div><span>نماد مصرفی</span><b>${fmt(o.value)}</b></div><div><span>امتیاز نمونهٔ باشگاه</span><b>+ ${fmt(Math.floor(o.value/10))}</b></div></div><button class="btn" id="commitConfirm">دریافت را در نمونه تأیید کن</button>`);document.getElementById('commitConfirm').onclick=()=>{if(data.balance<o.value){close();notice('موجودی کافی نیست.');return}o.status='done';data.balance-=o.value;data.points+=Math.floor(o.value/10);recordHistory({type:'receive',value:o.value});persist();close();go('orders');notice('دریافت نمونه تأیید و امتیاز باشگاه ثبت شد.')}}
+window.addEventListener('popstate',()=>renderRoute(parseRoute()));
+window.addEventListener('hashchange',()=>{const route=parseRoute();if(route!==page)renderRoute(route)});
+const profileButton=document.getElementById('profileButton'),profileMenu=document.getElementById('profileMenu');
+function setProfileMenu(open){if(!profileButton||!profileMenu)return;profileButton.setAttribute('aria-expanded',String(open));profileMenu.hidden=!open;if(open)profileMenu.querySelector('[role="menuitem"]')?.focus()}
+profileButton?.addEventListener('click',()=>setProfileMenu(profileButton.getAttribute('aria-expanded')!=='true'));
+document.addEventListener('click',event=>{if(profileMenu&&!profileMenu.hidden&&!event.target.closest('.profile-control'))setProfileMenu(false)});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&profileMenu&&!profileMenu.hidden){setProfileMenu(false);profileButton?.focus()}});
+profileMenu?.addEventListener('click',event=>{if(event.target.closest('[data-profile-demo]'))setProfileMenu(false)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-page],[data-go],[data-buy],[data-product],[data-confirm]');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.go)go(b.dataset.go);else if(b.dataset.buy)openBuy(Number(b.dataset.buy));else if(b.dataset.product)openProduct(b.dataset.product);else if(b.dataset.confirm)confirmOrder(b.dataset.confirm)});document.getElementById('close').onclick=close;back.onclick=e=>{if(e.target===back)close()};document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});initializeRoute();
+
