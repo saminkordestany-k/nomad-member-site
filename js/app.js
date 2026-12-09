@@ -110,7 +110,7 @@ function renderMetricCard({type,title,icon,value,unit,details='',status='',actio
 function notice(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.classList.remove('show'),3500)}
 function go(next){if(!validPages.has(next))return;const targetHash=`#/${next}`;if(location.hash!==targetHash)history.pushState({page:next},'',targetHash);renderRoute(next)}
 const heading=(title,sub,action='')=>`<div class="breadcrumb">پنل عضو / ${title}</div><div class="heading"><div><h1>${title}</h1><p class="muted">${sub}</p></div>${action}</div>`;
-function getPendingOrderForProduct(product){return data.orders.find(order=>order.status==='pending'&&order.name===product.name&&order.seller===product.seller)}
+function getPendingOrderForProduct(product){return data.orders.find(order=>order.status==='pending'&&((order.productId&&order.productId===product.id)||(!order.productId&&order.name===product.name&&order.seller===product.seller)))}
 function getProductCardState(product){
  const pendingOrder=getPendingOrderForProduct(product);
  if(pendingOrder)return {key:'pending',label:'درخواست در انتظار'};
@@ -135,7 +135,7 @@ function home(){
  const completedOrders=data.orders.filter(order=>order.status==='done');
  const pendingAmount=getPendingAmount();
  const clubProgress=getClubProgress();
- const statusText=pendingOrders.length?'درخواست در انتظار دریافت':'عضویت آزمایشی (دمو)';
+ const statusText=pendingOrders.length?'درخواست در انتظار تأیید':'عضویت آزمایشی (دمو)';
  const nextReward=loyalty.rewardLabel||'—';
  const usageJourney=getUsageJourney();
  const nextAction=usageJourney.action;
@@ -214,14 +214,87 @@ function buy(){
   '</div>';
 }
 function catalog(){return '<div class="catalog-page">'+heading('خدمات و محصولات','نماد را برای دریافت یک محصول یا خدمت انتخاب‌شده به کار ببر.',`<span class="pill">قابل استفاده: ${fmt(available())} نماد</span>`)+`<div class="notice">ارقام و ارائه‌دهندگان این صفحه نمونه‌اند. دریافت واقعی به موجودی، تأیید ارائه‌دهنده و شرایط هر خدمت نیاز دارد.</div>${productCards(products,'service')}`+'</div>'}
-function orders(){return heading('دریافت‌های من','وضعیت هر درخواست را ببین و در نمونه، دریافت را تأیید کن.')+(data.orders.length?`<div class="list">${data.orders.map(o=>`<div class="row"><div><strong>${esc(o.name)}</strong><p>${esc(o.seller)} · ${fmt(o.value)} نماد</p></div><div class="row-right"><span class="state ${o.status==='done'?'done':''}">${o.status==='done'?'دریافت تأیید شد':'در انتظار دریافت'}</span>${o.status==='pending'?`<button class="btn outline" data-confirm="${o.id}">تأیید دریافت</button>`:''}</div></div>`).join('')}</div>`:`<div class="empty"><strong>هنوز درخواستی ثبت نکرده‌ای</strong>از میان خدمات و محصولات یک مورد را انتخاب کن.<br><button class="btn" data-go="catalog">دیدن خدمات</button></div>`)+`<div class="notice">تا زمان تأیید دریافت، نماد مورد نیاز کنار گذاشته می‌شود؛ کسر نهایی نماد و ثبت امتیاز باشگاه در این نمونه پس از تأیید انجام می‌شود.</div>`}
+function orders(){return heading('دریافت‌های من','وضعیت هر درخواست را ببین و در نمونه، دریافت را تأیید کن.')+(data.orders.length?`<div class="list">${data.orders.map(o=>`<div class="row"><div><strong>${esc(o.name)}</strong><p>${esc(o.seller)} · ${fmt(o.value)} نماد${o.code?` · کد ${esc(o.code)}`:''}</p></div><div class="row-right"><span class="state ${o.status==='done'?'done':''}">${o.status==='done'?'دریافت تأیید شد':o.code?'در انتظار تأیید':'در انتظار دریافت'}</span>${o.status==='pending'?`<button class="btn outline" data-confirm="${o.id}">تأیید دریافت</button>`:''}</div></div>`).join('')}</div>`:`<div class="empty"><strong>هنوز درخواستی ثبت نکرده‌ای</strong>از میان خدمات و محصولات یک مورد را انتخاب کن.<br><button class="btn" data-go="catalog">دیدن خدمات</button></div>`)+`<div class="notice">تا زمان تأیید دریافت، نماد مورد نیاز کنار گذاشته می‌شود؛ کسر نهایی نماد و ثبت امتیاز باشگاه در این نمونه پس از تأیید انجام می‌شود.</div>`}
 function club(){return heading('باشگاه مشتریان نماد','امتیازهای فعالیتت و پیشنهادهای مخصوص اعضا را در این بخش دنبال کن.')+
  `<div class="club-hero"><div><small>امتیاز باشگاه شما</small><div><strong>${fmt(data.points)}</strong> امتیاز</div><small>پس از تأیید دریافت، به ازای هر ۱۰ نماد مصرف‌شده ۱ امتیاز نمونه ثبت می‌شود.</small></div><div style="font-size:54px">✧</div></div><div class="notice">امتیاز باشگاه، نماد نیست و ارزش نقدی یا امکان تبدیل خودکار ندارد. نرخ امتیاز فقط برای نشان‌دادن تجربهٔ این نمونه است.</div><section class="section"><h2>در باشگاه چه می‌بینم؟</h2><div class="club-grid"><div class="card"><div class="symbol">✦</div><h3>پیشنهادهای مخصوص اعضا</h3><p class="muted">جایی برای دیدن فرصت‌ها و مزایای باشگاه؛ پیشنهاد واقعی هنوز تعریف نشده است.</p></div><div class="card"><div class="symbol">◷</div><h3>سابقهٔ فعالیت و امتیاز</h3><p class="muted">پس از تأیید دریافت، امتیاز ثبت‌شده در این بخش قابل پیگیری است.</p></div></div></section><section class="section"><h2>تاریخچهٔ امتیاز</h2>${data.orders.some(o=>o.status==='done')?`<div class="list">${data.orders.filter(o=>o.status==='done').map(o=>`<div class="row"><div><strong>${esc(o.name)}</strong><p>تأیید دریافت نمونه</p></div><span class="state done">+ ${fmt(Math.floor(o.value/10))} امتیاز</span></div>`).join('')}</div>`:`<div class="empty">هنوز امتیازی ثبت نشده است.</div>`}</section>`}
 function render(){app.innerHTML=({home,buy,catalog,orders,club}[page])()}
-function open(title,html){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=html;back.classList.add('show');document.body.style.overflow='hidden'}function close(){back.classList.remove('show');document.body.style.overflow=''}
+let requestWizard=null;
+const requestSteps=['انتخاب زمان','اطلاعات تماس','توضیحات','خلاصه هزینه','تأیید نهایی'];
+const requestTimes=['۱۰:۰۰ تا ۱۲:۰۰','۱۴:۰۰ تا ۱۶:۰۰'];
+const persianNumber=value=>String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+function getRequestDates(){
+ const now=new Date();
+ return [0,1,2].map(offset=>{
+  const date=new Date(now);date.setDate(now.getDate()+offset);
+  const weekday=date.toLocaleDateString('fa-IR',{weekday:'long'});
+  return {key:localDayKey(date),label:offset===0?'امروز':offset===1?'فردا':weekday,dateLabel:date.toLocaleDateString('fa-IR',{weekday:'long',day:'numeric',month:'long'})};
+ });
+}
+function createRequestWizard(product){
+ const dates=getRequestDates();
+ return {product,step:1,error:'',dates,form:{dateKey:dates[0].key,dateLabel:dates[0].dateLabel,time:requestTimes[0],contactName:'',phone:'',description:''}};
+}
+function renderRequestSummary(product){
+ return '<aside class="request-summary-panel"><div class="request-summary-heading"><span class="request-summary-icon" aria-hidden="true">◈</span><div><h3>'+esc(product.name)+'</h3><p>'+esc(product.seller)+'</p></div></div><div class="request-summary-list"><div><span>هزینه</span><strong>'+fmt(product.value)+' نماد</strong></div><div><span>موجودی قابل استفاده</span><strong>'+fmt(available())+' نماد</strong></div><div><span>زمان تقریبی ارائه</span><strong>'+esc(product.deliveryTime)+'</strong></div></div><div class="request-summary-note">پس از ثبت، هزینهٔ خدمت تا زمان تأیید در موجودی شما رزرو می‌شود.</div></aside>';
+}
+function renderRequestStep(){
+ const wizard=requestWizard,product=wizard.product,form=wizard.form;
+ if(wizard.step===1)return '<section class="request-wizard-panel"><div class="request-wizard-section-heading"><h3>زمان موردنظر را انتخاب کن</h3><p>یک روز و بازهٔ زمانی مناسب برای دریافت خدمت انتخاب کن.</p></div><div class="request-date-options">'+wizard.dates.map(date=>'<button class="request-date-option '+(form.dateKey===date.key?'is-selected':'')+'" type="button" data-request-date="'+esc(date.key)+'"><strong>'+esc(date.label)+'</strong><span>'+esc(date.dateLabel)+'</span></button>').join('')+'</div><h4 class="request-field-heading">بازهٔ زمانی</h4><div class="request-time-options">'+requestTimes.map(time=>'<button class="request-time-option '+(form.time===time?'is-selected':'')+'" type="button" data-request-time="'+esc(time)+'"><span>'+esc(time)+'</span><i aria-hidden="true"></i></button>').join('')+'</div></section>';
+ if(wizard.step===2)return '<section class="request-wizard-panel"><div class="request-wizard-section-heading"><h3>اطلاعات تماس</h3><p>برای هماهنگی ارائه‌دهنده، اطلاعات تماس خود را وارد کن.</p></div><div class="request-form-grid"><label>نام و نام خانوادگی<input id="request-contact-name" type="text" autocomplete="name" value="'+esc(form.contactName)+'" placeholder="نام و نام خانوادگی"></label><label>شماره تماس<input id="request-contact-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" value="'+esc(form.phone)+'" placeholder="۰۹۱۲۱۲۳۴۵۶۷"></label></div><p class="request-field-hint">این اطلاعات فقط برای هماهنگی همین درخواست در نمونهٔ فعلی استفاده می‌شود.</p></section>';
+ if(wizard.step===3)return '<section class="request-wizard-panel"><div class="request-wizard-section-heading"><h3>توضیحات</h3><p>اگر نکته‌ای دربارهٔ خدمت یا زمان انتخاب‌شده داری، اینجا بنویس.</p></div><label class="request-textarea-label">توضیحات درخواست<textarea id="request-description" rows="7" placeholder="مثلاً موضوع جلسه یا نکات موردنیاز را بنویس...">'+esc(form.description)+'</textarea></label><p class="request-field-hint">نوشتن توضیحات اختیاری است.</p></section>';
+ if(wizard.step===4)return '<section class="request-wizard-panel"><div class="request-wizard-section-heading"><h3>خلاصه هزینه</h3><p>جزئیات درخواست را بررسی کن و سپس به تأیید نهایی برو.</p></div><div class="request-cost-list"><div><span>هزینهٔ خدمت</span><strong>'+fmt(product.value)+' نماد</strong></div><div><span>موجودی قابل استفاده</span><strong>'+fmt(available())+' نماد</strong></div><div class="request-cost-list__remaining"><span>موجودی پس از رزرو</span><strong>'+fmt(Math.max(0,available()-product.value))+' نماد</strong></div></div><div class="request-confirmation-summary"><p><span>زمان انتخاب‌شده</span><strong>'+esc(form.dateLabel)+' · '+esc(form.time)+'</strong></p><p><span>تماس</span><strong>'+esc(form.contactName)+' · '+esc(form.phone)+'</strong></p></div></section>';
+ return '<section class="request-wizard-panel"><div class="request-wizard-section-heading"><h3>تأیید نهایی</h3><p>اطلاعات زیر را بررسی کن و ثبت درخواست را نهایی کن.</p></div><div class="request-final-summary"><div><span>خدمت</span><strong>'+esc(product.name)+'</strong></div><div><span>زمان</span><strong>'+esc(form.dateLabel)+' · '+esc(form.time)+'</strong></div><div><span>اطلاعات تماس</span><strong>'+esc(form.contactName)+' · '+esc(form.phone)+'</strong></div><div><span>توضیحات</span><strong>'+esc(form.description.trim()||'توضیحی ثبت نشده است')+'</strong></div><div><span>هزینهٔ رزروشده</span><strong>'+fmt(product.value)+' نماد</strong></div></div><div class="request-final-notice">با ثبت نهایی، درخواست با وضعیت «در انتظار تأیید» ذخیره و هزینهٔ خدمت از موجودی قابل استفاده رزرو می‌شود.</div></section>';
+}
+function syncRequestInputs(){
+ const fieldIds={contactName:'contact-name',phone:'contact-phone',description:'description'};
+ ['contactName','phone','description'].forEach(key=>{const input=document.getElementById('request-'+fieldIds[key]);if(input)input.addEventListener('input',event=>{if(requestWizard)requestWizard.form[key]=event.target.value})});
+}
+function syncRequestFormFromInputs(){
+ if(!requestWizard)return;
+ const fieldIds={contactName:'contact-name',phone:'contact-phone',description:'description'};
+ ['contactName','phone','description'].forEach(key=>{const input=document.getElementById('request-'+fieldIds[key]);if(input)requestWizard.form[key]=input.value});
+}
+function renderRequestWizard(){
+ if(!requestWizard)return;
+ const modal=document.querySelector('.modal');if(modal)modal.classList.add('request-modal');
+ document.getElementById('modalTitle').textContent='ثبت درخواست خدمت';
+ const steps=requestSteps.map((label,index)=>{const step=index+1,state=index+1===requestWizard.step?'active':index+1<requestWizard.step?'complete':'upcoming';return '<li class="request-wizard-step is-'+state+'"'+(state==='active'?' aria-current="step"':'')+'><span class="request-wizard-step-number">'+persianNumber(step)+'</span><span>'+label+'</span></li>'}).join('');
+ const isLast=requestWizard.step===requestSteps.length;
+ document.getElementById('modalBody').innerHTML='<div class="request-wizard"><ol class="request-wizard-steps" aria-label="مراحل ثبت درخواست">'+steps+'</ol><div class="request-wizard-layout">'+renderRequestSummary(requestWizard.product)+renderRequestStep()+'</div>'+(requestWizard.error?'<p class="request-wizard-error" role="alert">'+esc(requestWizard.error)+'</p>':'')+'<div class="request-wizard-footer"><button class="btn light" type="button" data-request-back>'+(requestWizard.step===1?'انصراف':'بازگشت')+'</button><button class="btn" type="button" '+(isLast?'data-request-submit':'data-request-next')+'>'+(isLast?'ثبت نهایی درخواست':'ادامه')+'</button></div><div class="request-wizard-help"><span aria-hidden="true">i</span><span>اطلاعات درخواست در همین مرورگر ذخیره می‌شود.</span></div></div>';
+ syncRequestInputs();
+}
+function validateRequestStep(){
+ if(!requestWizard)return false;
+ syncRequestFormFromInputs();
+ if(requestWizard.step===2){const form=requestWizard.form,digits=form.phone.replace(/[^0-9۰-۹]/g,'');if(!form.contactName.trim()||digits.length<7){requestWizard.error='نام و شماره تماس را کامل وارد کن.';return false}}
+ if(requestWizard.step===4&&available()<requestWizard.product.value){requestWizard.error='موجودی قابل استفاده برای این خدمت کافی نیست.';return false}
+ return true;
+}
+function nextRequestStep(){if(!requestWizard||!validateRequestStep())return renderRequestWizard();requestWizard.error='';requestWizard.step=Math.min(requestSteps.length,requestWizard.step+1);renderRequestWizard()}
+function previousRequestStep(){if(!requestWizard)return;if(requestWizard.step===1){close();return}requestWizard.error='';requestWizard.step-=1;renderRequestWizard()}
+function nextRequestCode(){const used=new Set(data.orders.map(order=>order.code).filter(Boolean));let serial=Math.max(1000,1000+data.orders.length),code='NM-'+serial;while(used.has(code)){serial+=1;code='NM-'+serial}return code}
+function showRequestSuccess(order){
+ requestWizard=null;const modal=document.querySelector('.modal');if(modal)modal.classList.add('request-modal');
+ document.getElementById('modalTitle').textContent='ثبت درخواست خدمت';
+ document.getElementById('modalBody').innerHTML='<div class="request-success" role="status"><div class="request-success-icon" aria-hidden="true">✓</div><h3>درخواست شما با موفقیت ثبت شد</h3><p>کد درخواست: <strong>'+esc(order.code)+'</strong></p><p>وضعیت: <strong>در انتظار تأیید</strong></p><div class="request-success-note">هزینهٔ خدمت در موجودی شما رزرو شد و می‌توانی وضعیت درخواست را از بخش دریافت‌های من پیگیری کنی.</div><button class="btn" type="button" data-request-success="orders">پیگیری درخواست</button></div>';
+ back.classList.add('show');document.body.style.overflow='hidden';
+}
+function submitRequest(){
+ if(!requestWizard||requestWizard.step!==requestSteps.length)return;
+ syncRequestFormFromInputs();
+ const product=requestWizard.product;if(getPendingOrderForProduct(product)){close();go('orders');return}
+ if(available()<product.value){requestWizard.step=4;requestWizard.error='موجودی قابل استفاده برای این خدمت کافی نیست.';return renderRequestWizard()}
+ const form=requestWizard.form,order={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),code:nextRequestCode(),productId:product.id,name:product.name,seller:product.seller,value:product.value,status:'pending',schedule:{dateKey:form.dateKey,dateLabel:form.dateLabel,time:form.time},contact:{name:form.contactName.trim(),phone:form.phone.trim()},description:form.description.trim()};
+ data.orders.unshift(order);recordHistory({type:'order',value:product.value,code:order.code});persist();go('orders');showRequestSuccess(order);
+}
+function open(title,html){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=html;document.querySelector('.modal')?.classList.remove('request-modal');back.classList.add('show');document.body.style.overflow='hidden'}function close(){back.classList.remove('show');document.querySelector('.modal')?.classList.remove('request-modal');requestWizard=null;document.body.style.overflow=''}
 function openBuy(n){open('خرید آزمایشی نماد',`<p>این مرحله پرداخت ندارد و فقط رفتار پنل را نشان می‌دهد.</p><div class="summary"><div><span>مقدار انتخاب‌شده</span><b>${fmt(n)} نماد</b></div><div><span>موجودی پس از ثبت نمونه</span><b>${fmt(data.balance+n)} نماد</b></div><div><span>پرداخت واقعی</span><b>انجام نمی‌شود</b></div></div><button class="btn" id="commitBuy">افزودن آزمایشی به پنل</button>`);document.getElementById('commitBuy').onclick=()=>{data.balance+=n;recordHistory({type:'buy',value:n});persist();close();go('home');notice(`${fmt(n)} نماد آزمایشی به پنل اضافه شد.`)}}
-function openProduct(id){const p=products.find(x=>x.id===id);if(!p)return;const pendingOrder=getPendingOrderForProduct(p);if(pendingOrder){go('orders');return}open('دریافت با نماد',`<p>${p.detail}</p><div class="summary"><div><span>ارائه‌دهنده</span><b>${p.seller}</b></div><div><span>نیاز به نماد</span><b>${fmt(p.value)}</b></div><div><span>موجودی قابل استفاده</span><b>${fmt(available())}</b></div></div>${available()>=p.value?'<div class="notice">با ثبت درخواست، این مقدار نماد تا تأیید دریافت کنار گذاشته می‌شود. در این نمونه پیامی به ارائه‌دهنده ارسال نمی‌شود.</div><button class="btn" id="commitOrder">ثبت درخواست دریافت آزمایشی</button>':'<div class="notice">موجودی کافی نیست. ابتدا نماد آزمایشی تهیه کن.</div><button class="btn" id="needBuy">رفتن به خرید نماد</button>'}`);
- const buyButton=document.getElementById('needBuy');if(buyButton)buyButton.onclick=()=>{close();go('buy')};const orderButton=document.getElementById('commitOrder');if(orderButton)orderButton.onclick=()=>{if(available()<p.value){close();notice('موجودی قابل استفاده کافی نیست.');return}data.orders.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:p.name,seller:p.seller,value:p.value,status:'pending'});recordHistory({type:'order',value:p.value});persist();close();go('orders');notice('درخواست نمونه ثبت شد؛ ارسال واقعی انجام نشد.')}}
+function openRequestWizard(product){requestWizard=createRequestWizard(product);open('ثبت درخواست خدمت','');renderRequestWizard()}
+function openProduct(id){
+ const p=products.find(x=>x.id===id);if(!p)return;const pendingOrder=getPendingOrderForProduct(p);if(pendingOrder){go('orders');return}
+ if(available()<p.value){open('دریافت با نماد',`<p>${esc(p.detail)}</p><div class="summary"><div><span>ارائه‌دهنده</span><b>${esc(p.seller)}</b></div><div><span>نیاز به نماد</span><b>${fmt(p.value)}</b></div><div><span>موجودی قابل استفاده</span><b>${fmt(available())}</b></div></div><div class="notice">موجودی کافی نیست. ابتدا نماد آزمایشی تهیه کن.</div><button class="btn" id="needBuy">رفتن به خرید نماد</button>`);const buyButton=document.getElementById('needBuy');if(buyButton)buyButton.onclick=()=>{close();go('buy')};return}
+ openRequestWizard(p);
+}
 function confirmOrder(id){const o=data.orders.find(x=>x.id===id);if(!o||o.status!=='pending')return;open('تأیید دریافت آزمایشی',`<p>در محصول واقعی، فقط پس از دریافت و پذیرش محصول یا خدمت این مرحله انجام می‌شود.</p><div class="summary"><div><span>مورد دریافت</span><b>${esc(o.name)}</b></div><div><span>نماد مصرفی</span><b>${fmt(o.value)}</b></div><div><span>امتیاز نمونهٔ باشگاه</span><b>+ ${fmt(Math.floor(o.value/10))}</b></div></div><button class="btn" id="commitConfirm">دریافت را در نمونه تأیید کن</button>`);document.getElementById('commitConfirm').onclick=()=>{if(data.balance<o.value){close();notice('موجودی کافی نیست.');return}o.status='done';data.balance-=o.value;data.points+=Math.floor(o.value/10);recordHistory({type:'receive',value:o.value});persist();close();go('orders');notice('دریافت نمونه تأیید و امتیاز باشگاه ثبت شد.')}}
 window.addEventListener('popstate',()=>renderRoute(parseRoute()));
 window.addEventListener('hashchange',()=>{const route=parseRoute();if(route!==page)renderRoute(route)});
@@ -233,5 +306,13 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&profileMenu
 profileMenu?.addEventListener('click',event=>{if(event.target.closest('[data-profile-demo]'))setProfileMenu(false)});
 document.querySelector('[data-reset-demo]')?.addEventListener('click',()=>{data=createDefaultData();persist();if(location.hash!=='#/home')history.replaceState({page:'home'},'','#/home');renderRoute('home');notice('نسخهٔ نمایشی به وضعیت شروع بازگشت.')});
 document.querySelector('[data-language-demo]')?.addEventListener('click',()=>notice('نسخهٔ انگلیسی در این نمونه فعال نیست.'));
-document.addEventListener('click',e=>{const b=e.target.closest('[data-page],[data-go],[data-buy],[data-product],[data-confirm]');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.go)go(b.dataset.go);else if(b.dataset.buy)openBuy(Number(b.dataset.buy));else if(b.dataset.product)openProduct(b.dataset.product);else if(b.dataset.confirm)confirmOrder(b.dataset.confirm)});document.getElementById('close').onclick=close;back.onclick=e=>{if(e.target===back)close()};document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});initializeRoute();
+document.addEventListener('click',e=>{
+ const dateButton=e.target.closest('[data-request-date]');if(dateButton&&requestWizard){const selected=requestWizard.dates.find(date=>date.key===dateButton.dataset.requestDate);if(selected){requestWizard.form.dateKey=selected.key;requestWizard.form.dateLabel=selected.dateLabel;requestWizard.error='';renderRequestWizard()}return}
+ const timeButton=e.target.closest('[data-request-time]');if(timeButton&&requestWizard){requestWizard.form.time=timeButton.dataset.requestTime;requestWizard.error='';renderRequestWizard();return}
+ const backButton=e.target.closest('[data-request-back]');if(backButton){previousRequestStep();return}
+ const nextButton=e.target.closest('[data-request-next]');if(nextButton){nextRequestStep();return}
+ const submitButton=e.target.closest('[data-request-submit]');if(submitButton){submitRequest();return}
+ const successButton=e.target.closest('[data-request-success]');if(successButton){close();go(successButton.dataset.requestSuccess);return}
+ const b=e.target.closest('[data-page],[data-go],[data-buy],[data-product],[data-confirm]');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.go)go(b.dataset.go);else if(b.dataset.buy)openBuy(Number(b.dataset.buy));else if(b.dataset.product)openProduct(b.dataset.product);else if(b.dataset.confirm)confirmOrder(b.dataset.confirm)
+});document.getElementById('close').onclick=close;back.onclick=e=>{if(e.target===back)close()};document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});initializeRoute();
 
